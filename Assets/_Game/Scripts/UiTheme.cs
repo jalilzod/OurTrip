@@ -123,7 +123,9 @@ public static class UiTheme
         {
             normal = { background = Slice("pill", hi), textColor = White },
             border = new RectOffset(19 * f, 19 * f, 19 * f, 19 * f),
-            alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, font = font,
+            alignment = TextAnchor.MiddleCenter,
+            fontStyle = FontStyle.Bold,
+            font = font,
         };
         Field = new GUIStyle(GUI.skin.textField)
         {
@@ -131,7 +133,9 @@ public static class UiTheme
             focused = { background = Slice("field", hi), textColor = Ink },
             hover = { background = Slice("field", hi), textColor = Ink },
             border = new RectOffset(14 * f, 14 * f, 14 * f, 14 * f),
-            alignment = TextAnchor.MiddleCenter, font = font, wordWrap = true,
+            alignment = TextAnchor.MiddleCenter,
+            font = font,
+            wordWrap = true,
         };
 
         Title = Label(FontStyle.Bold, TextAnchor.MiddleCenter, White);
@@ -236,9 +240,14 @@ public static class UiTheme
             GUI.color = kind == Kind.Normal ? White : Ink;
             GUI.DrawTexture(new Rect(x, r.y + (r.height - s) * 0.5f, s, s), tex, ScaleMode.ScaleToFit);
             GUI.color = old;
-            var label = new GUIStyle(style) { normal = { background = null, textColor = kind == Kind.Normal ? White : Ink },
-                                              hover = { background = null }, active = { background = null },
-                                              alignment = TextAnchor.MiddleLeft, padding = new RectOffset() };
+            var label = new GUIStyle(style)
+            {
+                normal = { background = null, textColor = kind == Kind.Normal ? White : Ink },
+                hover = { background = null },
+                active = { background = null },
+                alignment = TextAnchor.MiddleLeft,
+                padding = new RectOffset()
+            };
             GUI.Label(new Rect(x + s + 8f * U, r.y, r.xMax - (x + s + 8f * U), r.height), text, label);
         }
         GUI.enabled = was;
@@ -264,6 +273,53 @@ public static class UiTheme
         GUI.Label(new Rect(r.x + o, r.y + o, r.width, r.height), text, style);
         style.normal.textColor = old;
         GUI.Label(r, text, style);
+    }
+
+    // ---------- Chips: small icon + number counters in one row, top-center ----------
+    class Chip { public string icon, text; public bool done; public int frame; }
+    static readonly SortedDictionary<int, Chip> chips = new SortedDictionary<int, Chip>();
+    static readonly List<int> staleChips = new List<int>();
+
+    /// <summary>Call every frame (from Update) while the counter should be visible.
+    /// order: position in the row (0 = left). done: shows it in pink (goal reached).</summary>
+    public static void SetChip(int order, string icon, string text, bool done = false)
+    {
+        if (!chips.TryGetValue(order, out var c)) { c = new Chip(); chips[order] = c; }
+        c.icon = icon; c.text = text; c.done = done; c.frame = Time.frameCount;
+    }
+
+    /// <summary>Drawn by one script only (NetworkBootstrap).</summary>
+    public static void DrawChips()
+    {
+        staleChips.Clear();
+        foreach (var kv in chips) if (kv.Value.frame < Time.frameCount - 1) staleChips.Add(kv.Key);
+        foreach (var k in staleChips) chips.Remove(k);
+        if (chips.Count == 0) return;
+
+        float u = U, h = 40f * u, gap = 8f * u, iconSize = 22f * u, pad = 14f * u; // 40: smallest height the pill image allows
+        var textStyle = new GUIStyle(Pill) { normal = { background = null, textColor = White }, alignment = TextAnchor.MiddleLeft, padding = new RectOffset() };
+        textStyle.fontSize = Mathf.RoundToInt(16 * u);
+
+        float total = 0f;
+        foreach (var c in chips.Values)
+            total += pad * 2f + iconSize + 6f * u + textStyle.CalcSize(new GUIContent(c.text)).x + gap;
+        total -= gap;
+
+        float x = SW * 0.5f - total * 0.5f, y = Safe.y + Margin * U + 8f * u;
+        foreach (var c in chips.Values)
+        {
+            float tw = textStyle.CalcSize(new GUIContent(c.text)).x;
+            var r = new Rect(x, y, pad * 2f + iconSize + 6f * u + tw, h);
+            GUI.Box(r, GUIContent.none, Pill);
+            var tex = Icon(c.icon);
+            var old = GUI.color;
+            GUI.color = c.done ? Pink : White; // goal reached: pink
+            if (tex != null) GUI.DrawTexture(new Rect(r.x + pad, r.y + (h - iconSize) * 0.5f, iconSize, iconSize), tex, ScaleMode.ScaleToFit);
+            GUI.color = old;
+            textStyle.normal.textColor = c.done ? Pink : White;
+            GUI.Label(new Rect(r.x + pad + iconSize + 6f * u, r.y, tw + 2f, h), c.text, textStyle);
+            x = r.xMax + gap;
+        }
     }
 
     // ---------- Toasts (one at a time, any script can show one) ----------

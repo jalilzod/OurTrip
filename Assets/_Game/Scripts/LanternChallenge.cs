@@ -23,14 +23,15 @@ public class LanternChallenge : NetworkBehaviour
     [SerializeField] Vector2 secondsBetweenBursts = new Vector2(0.3f, 1.1f);
     [SerializeField] AudioClip[] boomSounds;
     [Tooltip("Colors for the bursts (picked at random).")]
-    [SerializeField] Color[] colors =
+    [SerializeField]
+    Color[] colors =
     {
         new Color(1f, 0.35f, 0.55f), new Color(1f, 0.8f, 0.3f), new Color(0.5f, 0.8f, 1f),
         new Color(0.7f, 1f, 0.5f), new Color(0.85f, 0.5f, 1f), Color.white,
     };
 
     [Header("Message")]
-    [TextArea] [SerializeField] string finishMessage = "Every night with you is my favorite.";
+    [TextArea][SerializeField] string finishMessage = "Every night with you is my favorite.";
 
     readonly NetworkVariable<int> litMask = new NetworkVariable<int>(0);
     WorldStateManager.TimeOfDay lastTime = WorldStateManager.TimeOfDay.Day;
@@ -153,6 +154,12 @@ public class LanternChallenge : NetworkBehaviour
         AudioSource.PlayClipAtPoint(clip, cam != null ? cam.transform.position : pos, Random.Range(0.5f, 0.9f));
     }
 
+    void LateUpdate()
+    {
+        if (IsSpawned && IsNight && Count > 0)
+            UiTheme.SetChip(1, "lantern", LitCount + "/" + Count, LitCount >= Count);
+    }
+
     // ---------- UI ----------
     void OnGUI()
     {
@@ -162,8 +169,6 @@ public class LanternChallenge : NetworkBehaviour
 
         if (IsNight && Count > 0)
         {
-            UiTheme.PillLabel(UiTheme.CounterRect(1),
-                LitCount >= Count ? Loc.T("All lanterns lit  <3") : Loc.F("Lanterns  {0} / {1}", LitCount, Count));
 
             if (NearestUnlit() >= 0 &&
                 UiTheme.PillButton(UiTheme.ActionRect(2), Loc.T("Light the lantern"), "lantern", UiTheme.Kind.Accent))

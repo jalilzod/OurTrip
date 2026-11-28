@@ -258,6 +258,13 @@ public class GiftSystem : NetworkBehaviour
         return p.x > min.x + 3f && p.x < min.x + size.x - 3f && p.z > min.z + 3f && p.z < min.z + size.z - 3f;
     }
 
+    void LateUpdate()
+    {
+        if (!IsSpawned) return;
+        if (Flowers > 0) UiTheme.SetChip(2, "flower", Flowers.ToString());
+        if (Shells > 0) UiTheme.SetChip(3, "shell", Shells.ToString());
+    }
+
     // ---------- UI ----------
     void OnGUI()
     {
@@ -265,12 +272,6 @@ public class GiftSystem : NetworkBehaviour
         UiTheme.Begin();
 
         int f = Flowers, s = Shells;
-        if (f > 0 || s > 0)
-        {
-            bool night = WorldStateManager.Instance != null &&
-                         WorldStateManager.Instance.CurrentTime == WorldStateManager.TimeOfDay.Night;
-            UiTheme.PillLabel(UiTheme.CounterRect(night ? 2 : 0), Loc.F("Flowers {0}   ·   Shells {1}", f, s));
-        }
 
         // Give buttons appear next to Hug / Kiss when you're close and have something to give
         if (!PartnerClose(out _)) return;

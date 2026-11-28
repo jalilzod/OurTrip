@@ -23,9 +23,9 @@ public class FireflyHunt : NetworkBehaviour
 
     [Header("How many")]
     [Tooltip("How many fireflies are in the world each night.")]
-    [Range(1, 300)] [SerializeField] int count = 150;
+    [Range(1, 300)][SerializeField] int count = 150;
     [Tooltip("Fireflies come in little groups of this size (1 = all spread out).")]
-    [Range(1, 8)] [SerializeField] int groupSize = 4;
+    [Range(1, 8)][SerializeField] int groupSize = 4;
     [Tooltip("How many you need to catch together to win.")]
     [SerializeField] int goal = 20;
     [Tooltip("A caught firefly comes back after a random time between these seconds.")]
@@ -274,13 +274,10 @@ public class FireflyHunt : NetworkBehaviour
     }
 
     // ---------- Counter + message (top center) ----------
-    void OnGUI()
+    void LateUpdate()
     {
-        if (PhotoMode.HideUI || !IsSpawned) return;
-        if (!IsNight || seed.Value == 0) return;
-        UiTheme.Begin();
+        if (!IsSpawned || !IsNight || seed.Value == 0) return;
         int caught = caughtTotal.Value + localPending.Count;
-        UiTheme.PillLabel(UiTheme.CounterRect(0),
-            caught >= goal ? Loc.F("Fireflies caught: {0}  <3", caught) : Loc.F("Fireflies  {0} / {1}", caught, goal));
+        UiTheme.SetChip(0, "firefly", caught >= goal ? caught.ToString() : caught + "/" + goal, caught >= goal);
     }
 }

@@ -159,6 +159,12 @@ public static class Loc
         { "You play as the Girl on this trip", "В этой поездке ты играешь за девушку" },
         { "You play as the Boy on this trip", "В этой поездке ты играешь за парня" },
 
+        // Shooting stars
+        { "Make a wish", "Загадать желание" },
+        { "You made a wish...", "Ты загадал(а) желание..." },
+        { "Your love made a wish... make one too!", "Твоя половинка загадала желание... загадай и ты!" },
+        { "Your wish came true together  <3  ({0})", "Желание загадано вместе  <3  ({0})" },
+
         // Gifts
         { "Gift given  <3", "Подарок вручён  <3" },
         { "You got a bouquet!  <3", "Тебе подарили букет!  <3" },

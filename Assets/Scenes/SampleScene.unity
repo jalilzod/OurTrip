@@ -8743,6 +8743,7 @@ GameObject:
   - component: {fileID: 1939256126}
   - component: {fileID: 1939256127}
   - component: {fileID: 1939256128}
+  - component: {fileID: 1939256129}
   m_Layer: 0
   m_Name: WorldState
   m_TagString: Untagged
@@ -9087,6 +9088,28 @@ MonoBehaviour:
   heartsPrefab: {fileID: 2164093159052021322, guid: ca872b1a864a34dbf9d1c64928e89c49, type: 3}
   pickSound: {fileID: 8300000, guid: bcd39f6ac945dd047b91371eb18a5d3f, type: 3}
   giveSound: {fileID: 8300000, guid: fb48707ea9ede5a45b2b173ffbfe3d85, type: 3}
+--- !u!114 &1939256129
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1939256118}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7773316ac2e9a6e489e34027782fdee1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShootingStars
+  ShowTopMostFoldoutHeaderGroup: 1
+  starPrefab: {fileID: 7537004776121697711, guid: 84be7ba073d46e14882a728652d381f7, type: 3}
+  heartsPrefab: {fileID: 2164093159052021322, guid: ca872b1a864a34dbf9d1c64928e89c49, type: 3}
+  whooshSound: {fileID: 0}
+  wishSound: {fileID: 0}
+  everySeconds: {x: 25, y: 70}
+  firstStarAfter: 8
+  flightSeconds: 1.6
+  wishWindow: 7
+  skyDistance: 160
 --- !u!1001 &1959050333
 PrefabInstance:
   m_ObjectHideFlags: 0

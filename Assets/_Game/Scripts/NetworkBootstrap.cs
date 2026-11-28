@@ -161,6 +161,8 @@ public class NetworkBootstrap : MonoBehaviour
             return;
         }
 
+        UiTheme.DrawChips();
+
         // Menu toggle (top-left). The other scripts draw their round buttons in the column under it.
         if (UiTheme.RoundButton(UiTheme.MenuButtonRect, UiTheme.MenuOpen ? "close" : "menu", UiTheme.MenuOpen))
         {
