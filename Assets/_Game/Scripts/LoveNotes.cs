@@ -22,7 +22,8 @@ public class LoveNotes : NetworkBehaviour
     public struct Note : INetworkSerializable, IEquatable<Note>
     {
         public FixedString64Bytes id;
-        public byte author;                 // 0 = Boy, 1 = Girl
+        public byte author;                 // 0 = Boy, 1 = Girl (only for the name shown)
+        public FixedString64Bytes authorId; // which phone wrote it (decides "mine" or "for me")
         public FixedString512Bytes text;
         public Vector3 pos;
         public int date;                    // yyyyMMdd
@@ -32,6 +33,7 @@ public class LoveNotes : NetworkBehaviour
         {
             s.SerializeValue(ref id);
             s.SerializeValue(ref author);
+            s.SerializeValue(ref authorId);
             s.SerializeValue(ref text);
             s.SerializeValue(ref pos);
             s.SerializeValue(ref date);
@@ -39,11 +41,11 @@ public class LoveNotes : NetworkBehaviour
         }
 
         public bool Equals(Note o) =>
-            id.Equals(o.id) && author == o.author && text.Equals(o.text) &&
+            id.Equals(o.id) && author == o.author && authorId.Equals(o.authorId) && text.Equals(o.text) &&
             pos == o.pos && date == o.date && read == o.read;
     }
 
-    [Serializable] class SavedNote { public string id; public int author; public string text; public Vector3 pos; public int date; public bool read; }
+    [Serializable] class SavedNote { public string id; public int author; public string authorId; public string text; public Vector3 pos; public int date; public bool read; }
     [Serializable] class SaveFile { public List<SavedNote> notes = new List<SavedNote>(); }
 
     [SerializeField] GameObject envelopePrefab;
@@ -63,6 +65,25 @@ public class LoveNotes : NetworkBehaviour
     bool greeted;
 
     static int Me => CharacterVisuals.LocalChoice == 1 ? 1 : 0;
+
+    /// <summary>A random ID made once per phone, so letters know which phone wrote them
+    /// (even if you both picked the same character by mistake).</summary>
+    static string MyId
+    {
+        get
+        {
+            string id = PlayerPrefs.GetString("deviceId", "");
+            if (string.IsNullOrEmpty(id))
+            {
+                id = Guid.NewGuid().ToString("N").Substring(0, 20);
+                PlayerPrefs.SetString("deviceId", id);
+                PlayerPrefs.Save();
+            }
+            return id;
+        }
+    }
+
+    static bool IsMine(Note n) => n.authorId.Length > 0 ? n.authorId.ToString() == MyId : n.author == Me;
     string NameOf(int author) => author == 1 ? girlName : boyName;
 
     void Awake()
@@ -77,8 +98,13 @@ public class LoveNotes : NetworkBehaviour
         foreach (var s in Load().notes)
             ShareRpc(new Note
             {
-                id = s.id, author = (byte)s.author, text = Trim(s.text),
-                pos = s.pos, date = s.date, read = s.read
+                id = s.id,
+                author = (byte)s.author,
+                authorId = s.authorId ?? "",
+                text = Trim(s.text),
+                pos = s.pos,
+                date = s.date,
+                read = s.read
             });
         Refresh();
     }
@@ -134,7 +160,7 @@ public class LoveNotes : NetworkBehaviour
         if (!greeted && IsSpawned)
         {
             for (int i = 0; i < notes.Count; i++)
-                if (!notes[i].read && notes[i].author != Me)
+                if (!notes[i].read && !IsMine(notes[i]))
                 {
                     ShowToast(Loc.T("A letter is waiting for you somewhere..."));
                     greeted = true;
@@ -161,6 +187,7 @@ public class LoveNotes : NetworkBehaviour
         {
             id = Guid.NewGuid().ToString("N").Substring(0, 16),
             author = (byte)Me,
+            authorId = MyId,
             text = Trim(t),
             pos = p,
             date = int.Parse(DateTime.Now.ToString("yyyyMMdd")),
@@ -189,7 +216,7 @@ public class LoveNotes : NetworkBehaviour
         int best = -1; float bestDist = openDistance;
         for (int i = 0; i < notes.Count; i++)
         {
-            if (notes[i].read || notes[i].author == Me) continue;
+            if (notes[i].read || IsMine(notes[i])) continue;
             float d = Vector3.Distance(me.position, notes[i].pos);
             if (d < bestDist) { best = i; bestDist = d; }
         }
@@ -199,7 +226,7 @@ public class LoveNotes : NetworkBehaviour
     void Open(int i)
     {
         openIndex = i;
-        if (!notes[i].read && notes[i].author != Me)
+        if (!notes[i].read && !IsMine(notes[i]))
         {
             if (openSound != null && Camera.main != null)
                 AudioSource.PlayClipAtPoint(openSound, Camera.main.transform.position, 0.8f);
@@ -216,8 +243,13 @@ public class LoveNotes : NetworkBehaviour
             var n = notes[i];
             f.notes.Add(new SavedNote
             {
-                id = n.id.ToString(), author = n.author, text = n.text.ToString(),
-                pos = n.pos, date = n.date, read = n.read
+                id = n.id.ToString(),
+                author = n.author,
+                authorId = n.authorId.ToString(),
+                text = n.text.ToString(),
+                pos = n.pos,
+                date = n.date,
+                read = n.read
             });
         }
         // Don't overwrite a saved list with an empty one before the host sent everything.
@@ -320,7 +352,7 @@ public class LoveNotes : NetworkBehaviour
             for (int i = notes.Count - 1; i >= 0; i--) // newest first
             {
                 var n = notes[i];
-                bool mine = n.author == Me;
+                bool mine = IsMine(n);
                 string status = Loc.T(mine ? (n.read ? "read" : "not read yet") : (n.read ? "" : "NEW, find it!"));
                 string label = (mine ? Loc.F("To {0}", NameOf(1 - Me)) : Loc.F("From {0}", NameOf(n.author))) + "  ·  " + FormatDate(n.date) +
                                (status.Length > 0 ? "  ·  " + status : "");

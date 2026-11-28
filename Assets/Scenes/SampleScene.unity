@@ -4206,7 +4206,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 141d9d6ca43b6c843965491604c6deff, type: 2}
+  - {fileID: 2100000, guid: 19ac4fcfcf42b4344a6c7d97a5cd61fc, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8286,7 +8286,7 @@ Transform:
   m_GameObject: {fileID: 1570310894}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -72.71, y: 18.54, z: 55.74714}
+  m_LocalPosition: {x: -72.71, y: 23, z: 55.74714}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9035,7 +9035,7 @@ MonoBehaviour:
   - {r: 0.7, g: 1, b: 0.5, a: 1}
   - {r: 0.85, g: 0.5, b: 1, a: 1}
   - {r: 1, g: 1, b: 1, a: 1}
-  finishMessage: Every night with you is my favorite.
+  finishMessage: "\u0414\u0443\u0448\u0442\u0442 \u043C\u0435\u0434\u043E\u043B\u043C \u0430\u0441\u0430\u043B\u0430\u043A\u0438 \u0445\u0434\u043C\n"
 --- !u!114 &1939256127
 MonoBehaviour:
   m_ObjectHideFlags: 0

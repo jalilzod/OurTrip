@@ -155,6 +155,10 @@ public static class Loc
         { "No letters yet. Write the first one!", "Писем пока нет. Напиши первое!" },
         { "Open the letter", "Открыть письмо" },
 
+        // Characters
+        { "You play as the Girl on this trip", "В этой поездке ты играешь за девушку" },
+        { "You play as the Boy on this trip", "В этой поездке ты играешь за парня" },
+
         // Gifts
         { "Gift given  <3", "Подарок вручён  <3" },
         { "You got a bouquet!  <3", "Тебе подарили букет!  <3" },

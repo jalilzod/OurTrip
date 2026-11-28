@@ -45,6 +45,25 @@ public class CharacterVisuals : NetworkBehaviour
         character.OnValueChanged += OnCharacterChanged;
         Apply(character.Value);
         lastPos = transform.position;
+
+        // The one who joins makes sure you're not both the same character.
+        if (IsOwner && !IsServer) StartCoroutine(AvoidSameCharacter());
+    }
+
+    System.Collections.IEnumerator AvoidSameCharacter()
+    {
+        yield return new WaitForSeconds(0.5f); // let the partner's choice arrive first
+        foreach (var other in FindObjectsByType<CharacterVisuals>(FindObjectsSortMode.None))
+        {
+            if (other == this || !other.IsSpawned) continue;
+            if (other.character.Value != character.Value) continue;
+
+            int mine = 1 - other.character.Value;
+            LocalChoice = mine;          // remembered on this phone for next time
+            character.Value = mine;
+            UiTheme.Toast(Loc.T(mine == 1 ? "You play as the Girl on this trip" : "You play as the Boy on this trip"), 4f);
+            yield break;
+        }
     }
 
     public override void OnNetworkDespawn()
