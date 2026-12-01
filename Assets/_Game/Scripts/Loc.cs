@@ -159,6 +159,13 @@ public static class Loc
         { "You play as the Girl on this trip", "В этой поездке ты играешь за девушку" },
         { "You play as the Boy on this trip", "В этой поездке ты играешь за парня" },
 
+        // Winter
+        { "Rain", "Дождь" },
+        { "Snow", "Снег" },
+        { "SEASON", "СЕЗОН" },
+        { "Summer", "Лето" },
+        { "Winter", "Зима" },
+
         // Shooting stars
         { "Make a wish", "Загадать желание" },
         { "You made a wish...", "Ты загадал(а) желание..." },

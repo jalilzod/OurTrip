@@ -34,7 +34,8 @@ public class WorldStateManager : NetworkBehaviour
     public event Action Changed;
 
     [SerializeField] Light sun;
-    [SerializeField] TimePreset[] presets =
+    [SerializeField]
+    TimePreset[] presets =
     {
         new TimePreset { name = "Day" },
         new TimePreset { name = "Sunset", sunRotation = new Vector3(8f, -60f, 0f),
@@ -50,18 +51,33 @@ public class WorldStateManager : NetworkBehaviour
     [Tooltip("Rain clouds make the sun this much weaker (0.5 = half).")]
     [SerializeField] float rainLightMultiplier = 0.5f;
     [SerializeField] Color rainFogColor = new Color(0.50f, 0.55f, 0.60f);
-    [Range(0f, 1f)] [SerializeField] float rainFogBlend = 0.6f;
+    [Range(0f, 1f)][SerializeField] float rainFogBlend = 0.6f;
     [Tooltip("Rain spawns this high above the camera.")]
     [SerializeField] float rainHeight = 15f;
+
+    [Header("Snow + winter")]
+    [Tooltip("Snow particle system (like Rain, but slow soft flakes).")]
+    [SerializeField] ParticleSystem snow;
+    [SerializeField] float snowHeight = 12f;
+    [SerializeField] Color snowFogColor = new Color(0.84f, 0.88f, 0.95f);
+    [Range(0f, 1f)][SerializeField] float snowFogBlend = 0.5f;
+    [Tooltip("In winter the sunlight is a bit cooler and bluer.")]
+    [SerializeField] Color winterSunTint = new Color(0.86f, 0.93f, 1f);
+    [SerializeField] Color winterFogColor = new Color(0.80f, 0.85f, 0.93f);
+    [Range(0f, 1f)][SerializeField] float winterFogBlend = 0.3f;
 
     [Header("Blending")]
     [SerializeField] float transitionSeconds = 2f;
 
     readonly NetworkVariable<int> timeOfDay = new NetworkVariable<int>(0);
     readonly NetworkVariable<bool> raining = new NetworkVariable<bool>(false);
+    readonly NetworkVariable<bool> snowing = new NetworkVariable<bool>(false);
+    readonly NetworkVariable<bool> winter = new NetworkVariable<bool>(false);
 
     public TimeOfDay CurrentTime => (TimeOfDay)timeOfDay.Value;
     public bool IsRaining => raining.Value;
+    public bool IsSnowing => snowing.Value;
+    public bool IsWinter => winter.Value;
 
     // Current (blended) and target lighting values
     Quaternion curRot, tgtRot;
@@ -77,39 +93,65 @@ public class WorldStateManager : NetworkBehaviour
     void Start()
     {
         // Show the Day look already in the menu, before anyone connects.
-        if (!IsSpawned) ApplyTargets(0, false, instant: true);
+        if (!IsSpawned) ApplyTargets(instant: true);
     }
 
     public override void OnNetworkSpawn()
     {
         timeOfDay.OnValueChanged += OnTimeChanged;
-        raining.OnValueChanged += OnRainChanged;
-        ApplyTargets(timeOfDay.Value, raining.Value, instant: true);
+        raining.OnValueChanged += OnBoolChanged;
+        snowing.OnValueChanged += OnBoolChanged;
+        winter.OnValueChanged += OnBoolChanged;
+        ApplyTargets(instant: true);
     }
 
     public override void OnNetworkDespawn()
     {
         timeOfDay.OnValueChanged -= OnTimeChanged;
-        raining.OnValueChanged -= OnRainChanged;
+        raining.OnValueChanged -= OnBoolChanged;
+        snowing.OnValueChanged -= OnBoolChanged;
+        winter.OnValueChanged -= OnBoolChanged;
     }
 
-    void OnTimeChanged(int oldValue, int newValue) => ApplyTargets(newValue, raining.Value, instant: false);
-    void OnRainChanged(bool oldValue, bool newValue) => ApplyTargets(timeOfDay.Value, newValue, instant: false);
+    void OnTimeChanged(int oldValue, int newValue) => ApplyTargets(instant: false);
+    void OnBoolChanged(bool oldValue, bool newValue) => ApplyTargets(instant: false);
 
     // ---------- Requests from either player (sent to the host) ----------
     public void RequestTime(TimeOfDay t) { if (IsSpawned) SetTimeRpc((int)t); }
     public void RequestRain(bool on) { if (IsSpawned) SetRainRpc(on); }
+    public void RequestSnow(bool on) { if (IsSpawned) SetSnowRpc(on); }
+    public void RequestWinter(bool on) { if (IsSpawned) SetWinterRpc(on); }
 
     [Rpc(SendTo.Server)]
     void SetTimeRpc(int t) => timeOfDay.Value = Mathf.Clamp(t, 0, presets.Length - 1);
 
     [Rpc(SendTo.Server)]
-    void SetRainRpc(bool on) => raining.Value = on;
+    void SetRainRpc(bool on)
+    {
+        raining.Value = on;
+        if (on) snowing.Value = false; // one kind of weather at a time
+    }
+
+    [Rpc(SendTo.Server)]
+    void SetSnowRpc(bool on)
+    {
+        snowing.Value = on;
+        if (on) { raining.Value = false; winter.Value = true; } // snow brings winter
+    }
+
+    [Rpc(SendTo.Server)]
+    void SetWinterRpc(bool on)
+    {
+        winter.Value = on;
+        if (!on) snowing.Value = false;
+    }
 
     // ---------- Applying the look ----------
-    void ApplyTargets(int timeIndex, bool isRaining, bool instant)
+    void ApplyTargets(bool instant)
     {
         if (presets == null || presets.Length == 0) return;
+        int timeIndex = timeOfDay.Value;
+        bool isRaining = raining.Value, isSnowing = snowing.Value, isWinter = winter.Value;
         var p = presets[Mathf.Clamp(timeIndex, 0, presets.Length - 1)];
 
         if (p.skybox != null)
@@ -119,10 +161,14 @@ public class WorldStateManager : NetworkBehaviour
         }
 
         tgtRot = Quaternion.Euler(p.sunRotation);
-        tgtSunColor = p.sunColor;
-        tgtIntensity = p.sunIntensity * (isRaining ? rainLightMultiplier : 1f);
-        tgtFog = isRaining ? Color.Lerp(p.fogColor, rainFogColor, rainFogBlend) : p.fogColor;
-        tgtAmbient = p.ambientIntensity * (isRaining ? 0.8f : 1f);
+        tgtSunColor = isWinter ? p.sunColor * winterSunTint : p.sunColor;
+        tgtIntensity = p.sunIntensity * (isRaining ? rainLightMultiplier : isSnowing ? 0.75f : 1f);
+        Color fog = p.fogColor;
+        if (isWinter) fog = Color.Lerp(fog, winterFogColor * Mathf.Max(0.25f, p.ambientIntensity), winterFogBlend);
+        if (isRaining) fog = Color.Lerp(fog, rainFogColor, rainFogBlend);
+        if (isSnowing) fog = Color.Lerp(fog, snowFogColor * Mathf.Max(0.3f, p.ambientIntensity), snowFogBlend);
+        tgtFog = fog;
+        tgtAmbient = p.ambientIntensity * (isRaining ? 0.8f : 1f) * (isWinter ? 1.1f : 1f); // snow reflects light
 
         if (instant || !initialized)
         {
@@ -136,6 +182,11 @@ public class WorldStateManager : NetworkBehaviour
         {
             if (isRaining && !rain.isPlaying) rain.Play();
             else if (!isRaining && rain.isPlaying) rain.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        }
+        if (snow != null)
+        {
+            if (isSnowing && !snow.isPlaying) snow.Play();
+            else if (!isSnowing && snow.isPlaying) snow.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
 
         Changed?.Invoke();
@@ -159,6 +210,8 @@ public class WorldStateManager : NetworkBehaviour
         // Rain follows the camera so it's always raining around you, wherever you walk.
         if (rain != null && Camera.main != null)
             rain.transform.position = Camera.main.transform.position + Vector3.up * rainHeight;
+        if (snow != null && Camera.main != null)
+            snow.transform.position = Camera.main.transform.position + Vector3.up * snowHeight;
     }
 
     void PushToScene()
@@ -189,7 +242,7 @@ public class WorldStateManager : NetworkBehaviour
         if (UiTheme.RoundButton(UiTheme.MenuSlot(0), "world", open)) UiTheme.OpenPanel = open ? null : "world";
         if (!open) return;
 
-        var p = UiTheme.MenuPanel(0, 270f, 196f);
+        var p = UiTheme.MenuPanel(0, 290f, 276f);
         UiTheme.PanelBox(p);
         float x = p.x + 18f * u, w = p.width - 36f * u;
 
@@ -201,9 +254,22 @@ public class WorldStateManager : NetworkBehaviour
             if (UiTheme.RoundButton(r, TimeIcons[i], timeOfDay.Value == i)) RequestTime((TimeOfDay)i);
         }
 
+        float half = (w - 10f * u) * 0.5f;
+
         GUI.Label(new Rect(x, p.y + 112f * u, w, 18f * u), Loc.T("WEATHER"), UiTheme.Caption);
-        if (UiTheme.PillButton(new Rect(x, p.y + 134f * u, w, 46f * u), Loc.T(raining.Value ? "Rain is on" : "Make it rain"), "rain",
+        if (UiTheme.PillButton(new Rect(x, p.y + 134f * u, half, 46f * u), Loc.T("Rain"), "rain",
                                raining.Value ? UiTheme.Kind.Active : UiTheme.Kind.Normal))
             RequestRain(!raining.Value);
+        if (UiTheme.PillButton(new Rect(x + half + 10f * u, p.y + 134f * u, half, 46f * u), Loc.T("Snow"), "snow",
+                               snowing.Value ? UiTheme.Kind.Active : UiTheme.Kind.Normal))
+            RequestSnow(!snowing.Value);
+
+        GUI.Label(new Rect(x, p.y + 192f * u, w, 18f * u), Loc.T("SEASON"), UiTheme.Caption);
+        if (UiTheme.PillButton(new Rect(x, p.y + 214f * u, half, 46f * u), Loc.T("Summer"), "leaf",
+                               !winter.Value ? UiTheme.Kind.Active : UiTheme.Kind.Normal))
+            RequestWinter(false);
+        if (UiTheme.PillButton(new Rect(x + half + 10f * u, p.y + 214f * u, half, 46f * u), Loc.T("Winter"), "snow",
+                               winter.Value ? UiTheme.Kind.Active : UiTheme.Kind.Normal))
+            RequestWinter(true);
     }
 }

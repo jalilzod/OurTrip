@@ -21,11 +21,14 @@ public class AmbientAudio : MonoBehaviour
     [SerializeField] AudioSource birds;
     [SerializeField] AudioSource crickets;
     [SerializeField] AudioSource rain;
+    [Tooltip("Optional: cold winter wind (2D, loops). Plays in winter, louder while snowing.")]
+    [SerializeField] AudioSource winterWind;
 
     [Header("Volumes")]
     [Range(0f, 1f)][SerializeField] float birdsVolume = 0.35f;
     [Range(0f, 1f)][SerializeField] float cricketsVolume = 0.35f;
     [Range(0f, 1f)][SerializeField] float rainVolume = 0.6f;
+    [Range(0f, 1f)][SerializeField] float winterWindVolume = 0.3f;
     [Tooltip("How fast sounds fade in/out (volume per second).")]
     [SerializeField] float fadeSpeed = 0.4f;
 
@@ -41,7 +44,7 @@ public class AmbientAudio : MonoBehaviour
 
     void Start()
     {
-        foreach (var s in new[] { birds, crickets, rain })
+        foreach (var s in new[] { birds, crickets, rain, winterWind })
         {
             if (s == null) continue;
             s.loop = true;
@@ -59,12 +62,14 @@ public class AmbientAudio : MonoBehaviour
         var world = WorldStateManager.Instance;
         var time = world != null ? world.CurrentTime : WorldStateManager.TimeOfDay.Day;
         bool raining = world != null && world.IsRaining;
+        bool winter = world != null && world.IsWinter;
+        bool snowing = world != null && world.IsSnowing;
 
         bool daylight = time != WorldStateManager.TimeOfDay.Night;
-        float birdsTarget = daylight && !raining
+        float birdsTarget = daylight && !raining && !winter
             ? birdsVolume * (time == WorldStateManager.TimeOfDay.Sunset ? 0.6f : 1f)
             : 0f;
-        float cricketsTarget = time == WorldStateManager.TimeOfDay.Night
+        float cricketsTarget = time == WorldStateManager.TimeOfDay.Night && !winter
             ? cricketsVolume * (raining ? 0.3f : 1f)
             : 0f;
         float rainTarget = raining ? rainVolume : 0f;
@@ -72,6 +77,7 @@ public class AmbientAudio : MonoBehaviour
         Fade(birds, birdsTarget);
         Fade(crickets, cricketsTarget);
         Fade(rain, rainTarget);
+        Fade(winterWind, winter ? winterWindVolume * (snowing ? 1.6f : 1f) : 0f);
 
         if (raining && Time.time >= nextThunder)
         {
